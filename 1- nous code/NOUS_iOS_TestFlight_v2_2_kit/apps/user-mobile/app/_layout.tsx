@@ -1,0 +1,1 @@
+import { Stack } from 'expo-router'; export default function R(){return <Stack screenOptions={{headerShown:false}}/>}

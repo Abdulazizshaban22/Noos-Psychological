@@ -1,0 +1,55 @@
+openapi: 3.0.3
+info:
+  title: NOÛS API
+  version: "2.1"
+servers:
+  - url: https://api.nous.sa
+  - url: http://localhost
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+security:
+  - bearerAuth: []
+
+paths:
+  /analyze:
+    post:
+      summary: Analyze Arabic text for sentiment/emotion with ONNX Runtime
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: { type: string }
+                use_onnx: { type: boolean, default: true }
+              required: [text]
+      responses:
+        "200":
+          description: Analysis OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nous_score: { type: integer, minimum: 0, maximum: 100 }
+                  stress_index: { type: integer, minimum: 0, maximum: 100 }
+                  mood: { type: string, enum: [positive, neutral, negative] }
+                  explain:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        token: { type: string }
+                        weight: { type: number }
+        "400": { $ref: "#/components/schemas/Error" }

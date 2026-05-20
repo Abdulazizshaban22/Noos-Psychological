@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: NOÛS API
+  version: "2.1"
+servers:
+  - url: https://api.nous.sa
+  - url: http://localhost
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+security:
+  - bearerAuth: []
+
+paths:
+  /analyze-audio:
+    post:
+      summary: Analyze audio features (demo; not diagnostic)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Audio features
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  duration: { type: number }
+                  rms: { type: number }
+                  peak: { type: number }
+                  notice: { type: string }

@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: sessions }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: sessions } }
+  template:
+    metadata: { labels: { app: sessions } }
+    spec:
+      containers:
+      - name: sessions
+        image: "nous/sessions:latest"
+        ports: [{ containerPort: 80 }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: sessions }
+spec:
+  selector: { app: sessions }
+  ports: [{ port: 80, targetPort: 80 }]

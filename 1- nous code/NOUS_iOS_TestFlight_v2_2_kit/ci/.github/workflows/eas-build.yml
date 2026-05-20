@@ -1,0 +1,9 @@
+name: iOS TestFlight
+on: { workflow_dispatch: {} }
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i -g eas-cli
+      - run: cd apps/user-mobile && npm i && eas build --platform ios --non-interactive --no-wait

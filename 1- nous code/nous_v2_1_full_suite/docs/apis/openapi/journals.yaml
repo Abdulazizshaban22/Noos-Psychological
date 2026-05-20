@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: NOÛS API
+  version: "2.1"
+servers:
+  - url: https://api.nous.sa
+  - url: http://localhost
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+security:
+  - bearerAuth: []
+
+paths:
+  /api/journals:
+    get:
+      summary: List journals for the authenticated user
+      responses:
+        "200":
+          description: Journals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    text: { type: string }
+                    created_at: { type: string, format: date-time }
+    post:
+      summary: Create a journal entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: { type: string }
+              required: [text]
+      responses:
+        "201": { description: Created }

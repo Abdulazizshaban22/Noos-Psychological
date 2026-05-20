@@ -1,0 +1,5 @@
+apiVersion: v2
+name: nous
+description: Helm chart for NOÛS platform (aggregate)
+type: application
+version: 0.1.0

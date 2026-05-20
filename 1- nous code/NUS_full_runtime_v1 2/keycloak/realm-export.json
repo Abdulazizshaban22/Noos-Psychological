@@ -1,0 +1,45 @@
+{
+  "realm": "NUS",
+  "enabled": true,
+  "roles": {
+    "realm": {
+      "roles": [
+        {
+          "name": "admin"
+        },
+        {
+          "name": "therapist"
+        },
+        {
+          "name": "client"
+        },
+        {
+          "name": "support"
+        }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "nus-web",
+      "publicClient": true,
+      "redirectUris": [
+        "http://localhost/*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "protocol": "openid-connect"
+    },
+    {
+      "clientId": "nus-api",
+      "publicClient": false,
+      "secret": "change-me",
+      "redirectUris": [],
+      "protocol": "openid-connect",
+      "authorizationServicesEnabled": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": true
+    }
+  ]
+}

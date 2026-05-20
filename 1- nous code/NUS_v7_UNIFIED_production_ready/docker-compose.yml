@@ -1,0 +1,241 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports: ["5432:5432"]
+    
+bio-bridge:
+  build: ./services/bio-bridge
+  environment:
+    PORT: 8090
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8090/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+
+caddy:
+  image: caddy:2-alpine
+  depends_on: [gateway]
+  ports:
+    - "80:80"
+    - "443:443"
+  volumes:
+    - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+
+turn:
+  image: coturn/coturn:4.5-alpine
+  command: ["-c", "/etc/turnserver.conf"]
+  network_mode: "host"
+  volumes:
+    - ./turn/turnserver.conf:/etc/turnserver.conf:ro
+
+volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  safety-ml:
+    build: ./services/safety-ml
+    environment:
+      PORT: ${SAFETY_PORT}
+      USE_ONNX: "false"
+      JWT_SECRET: ${JWT_SECRET}
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8010/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  org:
+    build: ./services/org
+    environment:
+      PORT: ${ORG_PORT}
+      DB_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on: [db]
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8020/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  social:
+    build: ./services/social
+    environment:
+      PORT: ${SOCIAL_PORT}
+      DB_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on: [db, safety-ml]
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8030/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  anon:
+    build: ./services/anon
+    environment:
+      PORT: ${ANON_PORT}
+      DB_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}
+      SAFETY_URL: http://safety-ml:${SAFETY_PORT}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on: [db, safety-ml]
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8040/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  coaching:
+    build: ./services/coaching
+    environment:
+      PORT: ${COACH_PORT}
+      DB_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on: [db]
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8050/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  consulting:
+    build: ./services/consulting
+    environment:
+      PORT: ${CONSULT_PORT}
+      DB_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}
+      PAY_URL: http://payments:${PAY_PORT}
+      SIGNAL_URL: ws://video-signal:${VIDEO_PORT}/signal
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on: [db, payments, video-signal]
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8060/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  video-signal:
+    build: ./services/video-signal
+    environment:
+      PORT: ${VIDEO_PORT}
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8070/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  payments:
+    build: ./services/payments
+    environment:
+      PORT: ${PAY_PORT}
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8080/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  web:
+    build: ./web
+    environment:
+      NEXT_PUBLIC_API_BASE: http://gateway
+      NEXT_PUBLIC_SAFETY_URL: http://gateway/api/safety
+      NEXT_PUBLIC_ORG_URL: http://gateway/api/org
+      NEXT_PUBLIC_SOCIAL_URL: http://gateway/api/social
+      NEXT_PUBLIC_ANON_URL: http://gateway/api/anon
+      NEXT_PUBLIC_COACH_URL: http://gateway/api/coaching
+      NEXT_PUBLIC_CONSULT_URL: http://gateway/api/consulting
+      PORT: ${WEB_PORT}
+    depends_on: [safety-ml, org, social, anon, coaching, consulting]
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  gateway:
+    image: nginx:alpine
+    depends_on: [web, safety-ml, org, social, anon, coaching, consulting, payments, video-signal]
+    ports: ["80:80"]
+    
+bio-bridge:
+  build: ./services/bio-bridge
+  environment:
+    PORT: 8090
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8090/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+
+caddy:
+  image: caddy:2-alpine
+  depends_on: [gateway]
+  ports:
+    - "80:80"
+    - "443:443"
+  volumes:
+    - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+
+turn:
+  image: coturn/coturn:4.5-alpine
+  command: ["-c", "/etc/turnserver.conf"]
+  network_mode: "host"
+  volumes:
+    - ./turn/turnserver.conf:/etc/turnserver.conf:ro
+
+volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+
+
+bio-bridge:
+  build: ./services/bio-bridge
+  environment:
+    PORT: 8090
+
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:8090/health',r=>process.exit(r.statusCode==200?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+
+caddy:
+  image: caddy:2-alpine
+  depends_on: [gateway]
+  ports:
+    - "80:80"
+    - "443:443"
+  volumes:
+    - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+
+turn:
+  image: coturn/coturn:4.5-alpine
+  command: ["-c", "/etc/turnserver.conf"]
+  network_mode: "host"
+  volumes:
+    - ./turn/turnserver.conf:/etc/turnserver.conf:ro
+
+volumes:
+  db_data:

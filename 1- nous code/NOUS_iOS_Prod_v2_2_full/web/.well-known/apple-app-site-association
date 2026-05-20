@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": [
+          "TEAMID.sa.nous.app"
+        ],
+        "paths": [
+          "*",
+          "/room/*",
+          "/journal/*"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: NOÛS API
+  version: "2.1"
+servers:
+  - url: https://api.nous.sa
+  - url: http://localhost
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+security:
+  - bearerAuth: []
+
+paths:
+  /api/sessions:
+    get:
+      summary: List sessions for current user/therapist
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    topic: { type: string }
+                    startsAt: { type: string, format: date-time }
+                    durationMin: { type: integer }
+    post:
+      summary: Create session (therapist/admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                topic: { type: string }
+                startsAt: { type: string, format: date-time }
+                durationMin: { type: integer }
+      responses:
+        "201": { description: Created }

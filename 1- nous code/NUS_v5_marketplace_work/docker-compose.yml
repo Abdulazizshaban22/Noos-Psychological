@@ -1,0 +1,90 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d
+    ports: ["5432:5432"]
+
+  gateway:
+    image: nginx:alpine
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports: ["80:80"]
+    depends_on: [web, practitioners-service, booking-service, payments-service, video-service,
+                 assessments-service, org-service, webinars-service, erx-service]
+
+  web:
+    build: ./apps/web
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports: ["3000:3000"]
+
+  practitioners-service:
+    build: ./services/practitioners-service
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    ports: ["7201:7201"]
+    depends_on: [postgres]
+
+  booking-service:
+    build: ./services/booking-service
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    ports: ["7202:7202"]
+    depends_on: [postgres, practitioners-service, payments-service]
+
+  payments-service:
+    build: ./services/payments-service
+    environment:
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER}
+      PAYMENT_PUBLIC_KEY: ${PAYMENT_PUBLIC_KEY}
+      PAYMENT_SECRET_KEY: ${PAYMENT_SECRET_KEY}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET}
+    ports: ["7203:7203"]
+
+  video-service:
+    build: ./services/video-service
+    environment:
+      STUN_URL: ${STUN_URL}
+      TURN_URL: ${TURN_URL}
+      TURN_USER: ${TURN_USER}
+      TURN_PASS: ${TURN_PASS}
+    ports: ["7204:7204"]
+
+  assessments-service:
+    build: ./services/assessments-service
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    ports: ["7205:7205"]
+    depends_on: [postgres]
+
+  org-service:
+    build: ./services/org-service
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      ORG_SIX_DIMENSIONS: ${ORG_SIX_DIMENSIONS}
+    ports: ["7206:7206"]
+    depends_on: [postgres]
+
+  webinars-service:
+    build: ./services/webinars-service
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    ports: ["7207:7207"]
+    depends_on: [postgres, video-service]
+
+  erx-service:
+    build: ./services/erx-service
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      ERX_MODE: ${ERX_MODE}
+      WASFATY_CLIENT_ID: ${WASFATY_CLIENT_ID}
+      WASFATY_CLIENT_SECRET: ${WASFATY_CLIENT_SECRET}
+      WASFATY_BASE_URL: ${WASFATY_BASE_URL}
+    ports: ["7208:7208"]
+    depends_on: [postgres]

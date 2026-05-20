@@ -1,0 +1,6 @@
+{
+  "cli": { "version": ">= 7.10.1" },
+  "build": {
+    "ios": { "workflow": "managed", "distribution": "internal" }
+  }
+}

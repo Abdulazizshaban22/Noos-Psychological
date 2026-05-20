@@ -1,0 +1,186 @@
+version: "3.9"
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.5
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
+    ports: ["8080:8080"]
+    depends_on:
+      - postgres
+
+  livekit:
+    image: livekit/livekit-server:latest
+    command: >
+      --dev
+    ports:
+      - "7880:7880" # WebSocket
+      - "7881:7881" # HTTP API
+      - "5349:5349/udp" # TURN (dev)
+    environment:
+      LIVEKIT_KEYS: ${LIVEKIT_API_KEY}:${LIVEKIT_API_SECRET}
+
+  ai-core:
+    build: ./services/ai-core
+    environment:
+      AI_ONNX_MODEL: ${AI_ONNX_MODEL}
+    volumes:
+      - ./services/ai-core/models:/models
+    ports: ["8000:8000"]
+
+  auth-service:
+    build: ./services/auth-service
+    environment:
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+    ports: ["7001:7001"]
+    depends_on: [keycloak]
+
+  sessions-service:
+    build: ./services/sessions-service
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+    ports: ["7002:7002"]
+    depends_on: [postgres, redis]
+
+  journals-service:
+    build: ./services/journals-service
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+    ports: ["7003:7003"]
+    depends_on: [postgres]
+
+  payments-service:
+    build: ./services/payments-service
+    environment:
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+    ports: ["7004:7004"]
+
+  gateway:
+    image: nginx:1.27
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - web
+      - auth-service
+      - sessions-service
+      - journals-service
+      - payments-service
+      - ai-core
+
+  web:
+    build: ./apps/web
+    environment:
+      NEXT_PUBLIC_API_BASE: http://localhost
+    ports: ["3000:3000"]
+    depends_on: [auth-service]
+
+  therapist-web:
+    build: ./apps/therapist-web
+    ports: ["3001:3000"]
+    depends_on: [auth-service]
+
+  admin:
+    build: ./apps/admin
+    ports: ["3002:3000"]
+    depends_on: [auth-service]
+
+volumes:
+  pg_data:
+
+  wearables-service:
+    build: ./services/wearables-service
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports: ["7005:7005"]
+    depends_on: [postgres]
+
+  gamification-service:
+    build: ./services/gamification-service
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports: ["7006:7006"]
+    depends_on: [postgres]
+
+  oauth-service:
+    build: ./services/oauth-service
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
+      GOOGLE_FIT_SCOPES: ${GOOGLE_FIT_SCOPES}
+    ports: ["7007:7007"]
+    depends_on: [postgres]
+
+  googlefit-poller:
+    build: ./services/googlefit-poller
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLEFIT_POLL_INTERVAL_SEC: 900
+    depends_on: [postgres]
+
+  consents-service:
+    build: ./services/consents-service
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports: ["7008:7008"]
+    depends_on: [postgres]
+
+  fl-secagg:
+    build: ./services/fl-secagg
+    ports: ["8001:8001"]
+
+  twin-service:
+    build: ./services/twin-service
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports: ["7009:7009"]
+    depends_on: [postgres]
+
+  therapist-service:
+    build: ./services/therapist-service
+    ports: ["7010:7010"]
+
+  zk-agg-a:
+    build: ./services/zk-agg-a
+    ports: ["7011:7011"]
+
+  zk-agg-b:
+    build: ./services/zk-agg-b
+    ports: ["7012:7012"]

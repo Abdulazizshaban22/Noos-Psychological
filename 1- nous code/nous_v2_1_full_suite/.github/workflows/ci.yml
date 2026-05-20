@@ -1,0 +1,32 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python lint
+        uses: psf/black@stable
+        with: { options: "--check --diff" }
+      - name: Node setup
+        uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Build web
+        run: |
+          cd apps/therapist-web && npm ci && npm run build || true
+          cd ../../apps/support-web && npm ci && npm run build || true
+  quantize-onnx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install ORT quantization
+        run: pip install onnxruntime onnx
+      - name: Quantize demo model (if exists)
+        run: |
+          if [ -f ml/onnx/arabic_sentiment_tiny.onnx ]; then             python ml/onnx/quantize_dynamic.py ml/onnx/arabic_sentiment_tiny.onnx ml/onnx/arabic_sentiment_int8.onnx;           else echo "No model found, skipping."; fi

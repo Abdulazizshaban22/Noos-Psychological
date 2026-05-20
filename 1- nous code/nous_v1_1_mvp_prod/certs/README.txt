@@ -1,0 +1,1 @@
+Place TLS certs here: turn.crt and turn.key (PEM). Use a domain and set clients to use turns: scheme.

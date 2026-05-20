@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: NOÛS API
+  version: "2.1"
+servers:
+  - url: https://api.nous.sa
+  - url: http://localhost
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+      required: [message]
+security:
+  - bearerAuth: []
+
+paths:
+  /suggest:
+    post:
+      summary: Suggest coaching tips based on recent metrics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recent:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      nous_score: { type: number }
+                      stress_index: { type: number }
+                      mood_delta: { type: number }
+      responses:
+        "200":
+          description: Coaching suggestions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tips:
+                    type: array
+                    items: { type: string }

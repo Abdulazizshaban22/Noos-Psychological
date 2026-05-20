@@ -1,0 +1,12 @@
+global:
+  domain: "stage.nous.example.sa"
+images:
+  registry: "<ACCOUNT_ID>.dkr.ecr.me-south-1.amazonaws.com"
+  tag: "stage"
+ingress:
+  className: alb
+  tls:
+    enabled: true
+    acmArn: "<ACM_ARN_STAGE>"
+observability:
+  otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4318"

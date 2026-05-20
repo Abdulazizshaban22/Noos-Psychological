@@ -1,0 +1,19 @@
+global:
+  domain: "nous.example.sa"
+
+images:
+  registry: "<ACCOUNT_ID>.dkr.ecr.me-south-1.amazonaws.com"
+  tag: "latest"
+
+ingress:
+  className: alb
+  hosts:
+    - host: "app.nous.example.sa"
+      service: web
+      port: 3000
+    - host: "admin.nous.example.sa"
+      service: admin
+      port: 3001
+  tls:
+    enabled: true
+    acmArn: "<ACM_CERT_ARN>"

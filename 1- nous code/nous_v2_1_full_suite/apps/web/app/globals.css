@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --glass: rgba(255,255,255,0.08); }
+.hero {
+  background: radial-gradient(1200px 500px at 80% 10%, rgba(255,255,255,0.08), transparent),
+              radial-gradient(900px 400px at 10% 30%, rgba(255,255,255,0.06), transparent);
+}

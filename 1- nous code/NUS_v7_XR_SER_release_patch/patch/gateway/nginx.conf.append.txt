@@ -1,0 +1,3 @@
+
+# Add inside server { ... } with other /api/ locations:
+location /api/hrv/ { proxy_pass http://bio-bridge:8090/; }

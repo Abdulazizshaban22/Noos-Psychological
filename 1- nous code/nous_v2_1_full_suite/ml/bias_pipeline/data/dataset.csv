@@ -1,0 +1,7 @@
+y_true,y_pred,gender
+1,1,M
+0,0,F
+1,0,F
+0,1,M
+1,1,F
+0,0,M

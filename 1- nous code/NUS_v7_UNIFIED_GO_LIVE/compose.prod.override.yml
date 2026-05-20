@@ -1,0 +1,32 @@
+
+version: "3.9"
+services:
+  caddy:
+    environment:
+      - ACME_AGREE=true
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [gateway]
+
+  gateway:
+    environment:
+      - NGINX_WORKERS=1
+    # (ports handled by caddy)
+
+  consulting:
+    environment:
+      - TURN_URL=${TURN_URL:-turn:${DOMAIN:-nus.example.com}:3478}
+      - TURN_USER=${TURN_USER:-nus}
+      - TURN_SECRET=${TURN_SECRET}
+
+  video-signal:
+    environment:
+      - PUBLIC_TURN_URL=${TURN_PUBLIC_URL:-turn:${DOMAIN:-nus.example.com}:3478}
+
+  safety-ml:
+    environment:
+      - USE_ONNX=${USE_ONNX:-false}
+
+  bio-bridge:
+    environment:
+      - PORT=8090
